@@ -22,6 +22,28 @@ v80_toolchain:
 v80_isa: v80_sources
 	python3 scripts/v80/check_isa.py
 
+V80_FW := runs/v80/firmware
+V80_CC := $(V80_RISCV)/bin/riscv64-unknown-elf
+.PHONY: v80_firmware v80_reproduce
+v80_reproduce: v80_firmware
+	cp $(V80_FW)/add.elf $(V80_FW)/first.elf
+	cp $(V80_FW)/add.bin $(V80_FW)/first.bin
+	$(MAKE) v80_firmware
+	cmp $(V80_FW)/first.elf $(V80_FW)/add.elf
+	cmp $(V80_FW)/first.bin $(V80_FW)/add.bin
+	sha256sum $(V80_FW)/add.elf $(V80_FW)/add.bin
+
+v80_firmware:
+	mkdir -p $(V80_FW)
+	python3 tests/v80/check_header.py
+	$(V80_CC)-gcc -march=rv64im_zicsr -mabi=lp64 -mcmodel=medany -mno-relax \
+		-msmall-data-limit=0 -ffreestanding -nostdlib -static -O2 -Wall -Wextra -Werror \
+		-Iapps/common/include -T apps/v80/onchip.ld -Wl,--build-id=none,-Map=$(V80_FW)/add.map \
+		apps/v80/start.S apps/v80/add.c -o $(V80_FW)/add.elf
+	$(V80_CC)-objcopy -O binary $(V80_FW)/add.elf $(V80_FW)/add.bin
+	$(V80_CC)-objdump -d $(V80_FW)/add.elf > $(V80_FW)/add.dump
+	python3 tests/v80/check_firmware.py
+
 LOG_FILE ?= sim.log
 VSIM_CMD = vsim soc_tb +PRELOAD=${APP_ELF} -suppress vsim-8315
 
