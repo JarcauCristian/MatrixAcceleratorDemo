@@ -33,7 +33,7 @@ def check_run(output):
         raise RuntimeError("simulation exited without checking the complete result")
 
 
-def build():
+def simulator():
     env = os.environ.copy()
     tool = "verilator"
     if root := env.get("V80_SOC_VERILATOR_ROOT"):
@@ -43,6 +43,11 @@ def build():
     if not version.startswith("Verilator 5.054 "):
         raise SystemExit(f"Set V80_SOC_VERILATOR_ROOT to a Verilator 5.054 build; got {version}")
     print(version, flush=True)
+    return tool, env
+
+
+def build():
+    tool, env = simulator()
     # Replace the DPI top; omit unused MOS pad primitives and DMI test drivers.
     skip = ("/src/tests/sim/soc_tb.sv", "/src/deprecated/pad_functional.sv", "/src/dmi_test.sv")
     listing = OUT / "inputs.f"

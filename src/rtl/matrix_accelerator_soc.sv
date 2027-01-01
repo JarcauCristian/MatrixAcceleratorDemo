@@ -7,7 +7,15 @@ module matrix_accelerator_soc #(
     parameter PRF_LOG_N =   10  ,
     parameter PRF_LOG_M =   10  
 ) (
-`ifdef TARGET_VIVADO
+`ifdef V80_APP
+    input logic host_en, host_we,
+    input logic [22:0] host_addr,
+    input logic [31:0] host_wdata,
+    input logic [3:0] host_strb,
+    output logic [31:0] host_rdata,
+    output logic [7:0] status, stop_byte,
+    output logic status_write,
+`elsif TARGET_VIVADO
     input           clk_hbm ,
 `endif
     input           clk     ,
@@ -138,7 +146,15 @@ AXI_LITE #(
 ) ctrl_axi_lite ();
 
 logic [CTRL_LENGTH - 1 : 0][7 : 0] ctrl_out;
+`ifdef V80_APP
+wire [CTRL_LENGTH - 1 : 0][7 : 0] ctrl_in;
+wire [CTRL_LENGTH-1:0] ctrl_write;
+assign status_write = ctrl_write[2];
+assign status = ctrl_out[2];
+assign stop_byte = ctrl_out[0];
+`else
 wor [CTRL_LENGTH - 1 : 0][7 : 0] ctrl_in;
+`endif
 
 // Combinatorial Logic --------------------------------------------------------
 `ifdef TARGET_JTAG
@@ -148,7 +164,11 @@ assign internal_rst_n = rst_n;
 assign debug_req = 'd0;
 `endif
 
-`ifndef TARGET_VIVADO
+`ifdef V80_APP
+assign init_done = 1'b1;
+`elsif TARGET_VIVADO
+// The legacy memory wrapper supplies init_done.
+`else
 assign init_done = 1'b1;
 `endif
 
@@ -161,7 +181,11 @@ assign routing_rules = '{
     '{idx: RAM    , start_addr: RAM_BASE , end_addr: RAM_BASE + RAM_LENGTH  }
 };
 
+`ifdef V80_APP
+assign ctrl_in[CTRL_LENGTH-COUNTER_WIDTH_BYTES-1:0] = '0;
+`else
 assign ctrl_in = '0;
+`endif
 
 
 // Sequential Logic -----------------------------------------------------------
@@ -201,7 +225,9 @@ axi_xbar_intf #(
 
 // memory
 ram_wrapper i_ram (
-`ifdef TARGET_VIVADO
+`ifdef V80_APP
+    .host_en, .host_we, .host_addr, .host_wdata, .host_strb, .host_rdata,
+`elsif TARGET_VIVADO
     .hbm_clk        ( clk_hbm   ),
     .init_complete  ( init_done ),
 `endif
@@ -288,7 +314,11 @@ axi_lite_regs_intf #(
     .clk_i      ( clk           ),
     .rst_ni     ( internal_rst_n),
     .slv        ( ctrl_axi_lite ),
+`ifdef V80_APP
+    .wr_active_o( ctrl_write    ),
+`else
     .wr_active_o(               ),
+`endif
     .rd_active_o(               ),
     .reg_d_i    ( ctrl_in       ),
     .reg_load_i ( {{COUNTER_WIDTH_BYTES{1'b1}}, {(CTRL_LENGTH - COUNTER_WIDTH_BYTES){1'b0}}}            ),

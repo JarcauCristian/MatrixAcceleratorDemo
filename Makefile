@@ -34,7 +34,20 @@ v80_accelerator: v80_sources
 
 V80_FW := runs/v80/firmware
 V80_CC := $(V80_RISCV)/bin/riscv64-unknown-elf
-.PHONY: v80_firmware v80_reproduce v80_soc v80_soc_checks
+.PHONY: v80_firmware v80_reproduce v80_soc v80_soc_checks v80_app_test v80_mul
+v80_app_test: v80_sources v80_firmware v80_mul
+	python3 -B scripts/v80/app_test.py
+	timeout 120s python3 -B tests/v80/host_check.py
+
+v80_mul:
+	mkdir -p $(V80_FW)
+	$(V80_CC)-gcc -march=rv64im_zicsr -mabi=lp64 -mcmodel=medany -mno-relax \
+		-msmall-data-limit=0 -ffreestanding -nostdlib -static -O2 -Wall -Wextra -Werror \
+		-Iapps/common/include -T apps/v80/onchip.ld -Wl,--build-id=none,-Map=$(V80_FW)/mul.map \
+		apps/v80/start.S apps/v80/mul.c -o $(V80_FW)/mul.elf
+	$(V80_CC)-objcopy -O binary $(V80_FW)/mul.elf $(V80_FW)/mul.bin
+	$(V80_CC)-objdump -d $(V80_FW)/mul.elf > $(V80_FW)/mul.dump
+
 v80_soc_checks: v80_soc
 	python3 -B tests/v80/check_boot.py
 
