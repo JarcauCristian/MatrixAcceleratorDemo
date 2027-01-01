@@ -13,10 +13,13 @@ v80_sources:
 v80_elaborate: v80_sources
 	python3 scripts/v80/elaborate.py
 
-.PHONY: v80_synth v80_platform v80_xpm_test
+.PHONY: v80_synth v80_platform v80_implement v80_xpm_test
 v80_xpm_test: v80_sources v80_firmware v80_mul
 	python3 -B scripts/v80/app_test.py --xpm
 	timeout 120s python3 -B tests/v80/host_check.py --xpm
+
+v80_implement: v80_platform
+	cd runs/v80/platform && vivado -mode batch -nojournal -log implementation.log -source ../../../scripts/v80/implement.tcl
 
 v80_platform: v80_sources
 	test -n "$$V80_AMR"

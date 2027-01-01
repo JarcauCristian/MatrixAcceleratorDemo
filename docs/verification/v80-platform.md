@@ -50,11 +50,71 @@ the low 23 bits to the [local protocol](v80-application.md). The four FPD
 CCI address spaces exclude this segment. HBM remains part of AMD's base
 design; the application uses its own on-chip RAM.
 
+`make v80_implement` regenerates the project and requests implementation
+through routing only. Inspect the logs, timing, unconstrained paths, clock
+interactions, CDC, bus skew, routing and design rule reports in
+`runs/v80/platform`. Also inspect `route_report_methodology_0.rpt` in
+`project/v80_base.runs/impl_1` for LUT-driven asynchronous resets,
+including the array and result shifters. Audit the reported crossing
+paths, segmented configuration clock use and FIFO collision assumptions
+before board acceptance.
+The route check rejects incomplete routes, routing errors and routed
+DRC errors or critical warnings. Review implementation messages separately:
+the reference pin and floorplan problems below are XDC messages and can
+remain even when the DRC report has no errors.
+The implementation check requires CPU registers and the expected minimum
+number of UltraRAMs under the application RAM and accelerator hierarchy.
+It derives the two clocks from actual RAM pins, checks periods and phase,
+requires timed paths in both directions and rejects unclocked registers,
+unconstrained application endpoints or negative global setup/hold slack.
+`check_timing -verbose` on the optimized platform identified 56
+constant-clock pins on the CIPS CPM GT quads 2 and 3. The coverage check
+recognizes only those specific 56 pins or zero unconstrained endpoints.
+It adds no timing exceptions. The SMBus SCL/SDA ports have no external
+input/output delays in this reference design. Review the system-level
+requirements for those ports before deployment.
+If Vivado renames or transforms the expected hierarchy, investigate the
+result rather than bypassing these checks.
+
+Exercise the [coverage checks](v80-synthesis.md#timing-coverage-controls)
+separately on the application checkpoint.
+
 Block-design validation alone cannot establish that the routed design
 meets timing. Warnings from the base design include NoC address ranges,
 interface user widths and HBM reference-clock metadata. Review their
-impact before deployment. The target never generates a programming image,
+impact before deployment. Neither target generates a programming image,
 connects to a device or changes a driver.
+
+### Reference constraints requiring board verification
+
+The pinned `impl.xdc` has placement and reset selectors under `top_i`
+that match no cells in `v80_base_wrapper`. The pinned `impl.pins.xdc`
+requests HBM reference-clock P/N on N18/N19 and N38/N37. The Vivado
+2026.2 HBM macros instead place P/N on N19/N18 and N37/N38, respectively
+(`Vivado 12-1411`). Compare `place_report_io_0.rpt` in the implementation
+run with the board schematic and confirm the constraints with AMD before
+using this platform. The application does not access HBM, but the
+reference platform includes both controllers. Retain the original
+constraints and diagnostics until the conflict is resolved.
+
+### Athena routing trials
+
+Vivado 2026.2 `Performance_Auto_3` on `xcv80-lsva4737-2MHP-e-S`,
+with 50/100 MHz clocks and 180° memory phase:
+
+| Design | Fully routed nets | Worst setup | Worst hold |
+|---|---:|---:|---:|
+| Initial RTL (`716a1f9`), latency mode | 226,216 | +0.976 ns | -5.431 ns |
+| Corrected RTL (`a9bc087`), waveform mode (`c366a3f`) | 226,152 | -0.138 ns | 0.000 ns |
+
+Both routed without routing errors. The first run failed hold at 6,415
+endpoints. The second failed setup at 187 core-to-memory endpoints (total
+negative slack -10.180 ns). The worst path runs from the vector unit
+read-address register to a PolyMem UltraRAM cascade enable. The return
+direction had +1.402 ns setup slack. The second implementation used
+71,492 LUTs, 49,019 registers, 40 block RAM tiles, 288 UltraRAMs and 277
+DSP slices. Post-route counts include the reference platform and netlist
+optimization; compare them separately from application synthesis.
 
 ## Physical acceptance gate
 
