@@ -8,6 +8,10 @@ proc must_fail {reason} {
     puts "Rejected: $err"
 }
 verify_application
+create_clock -name memory -period 10 -waveform {5.667 10.667} [get_ports clk_2x]
+must_fail "clock phase"
+verify_application 5.667
+create_clock -name memory -period 10 -waveform {5 10} [get_ports clk_2x]
 set bad_coverage {1. checking no_clock (0)
 4. checking unconstrained_internal_endpoints (1)
  There are 0 pins that are not constrained for maximum delay.

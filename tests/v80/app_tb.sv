@@ -5,7 +5,11 @@ module app_tb;
 `endif
     logic clk = 0, clk_2x = 0, rst_n = 0;
     always #10 clk = ~clk;
-    always #5 clk_2x = ~clk_2x;
+    // Final PF1 MMCM: 204 degrees, 5.667 ns after each rising core edge.
+    initial begin
+        #0.667;
+        forever #5 clk_2x = ~clk_2x;
+    end
     logic [31:0] awaddr, wdata, araddr, rdata;
     logic [3:0] wstrb;
     logic [1:0] bresp, rresp;

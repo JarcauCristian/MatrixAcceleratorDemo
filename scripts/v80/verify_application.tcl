@@ -36,7 +36,7 @@ proc verify_coverage {checks} {
     puts "Review: 56 constant-clock CPM GT controls in the reference platform"
 }
 
-proc verify_application {} {
+proc verify_application {{memory_edge 5.000}} {
     if {![llength [get_cells -quiet -hier -filter {IS_PRIMITIVE && NAME =~ *i_cva6_core/* && REF_NAME =~ FD*}]]} {
         error "missing CPU"
     }
@@ -44,7 +44,7 @@ proc verify_application {} {
     set memory [application_clock memory *i_matrix_accelerator/i_memory/* 128 10.0]
     set c [lindex [get_property WAVEFORM $core] 0]
     set m [lindex [get_property WAVEFORM $memory] 0]
-    if {abs(fmod($m - $c + 30.0, 10.0) - 5.0) > 0.001} {error "unexpected clock phase"}
+    if {abs(fmod($m - $c + 30.0, 10.0) - $memory_edge) > 0.001} {error "unexpected clock phase"}
     foreach src [list $core $memory] dst [list $memory $core] {
         foreach analysis {min max} {
             # Vivado can return an object for a false path with no slack.

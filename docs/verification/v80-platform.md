@@ -50,8 +50,9 @@ the low 23 bits to the [local protocol](v80-application.md). The four FPD
 CCI address spaces exclude this segment. HBM remains part of AMD's base
 design; the application uses its own on-chip RAM.
 
-`make v80_implement` regenerates the project and requests implementation
-through routing only. Inspect the logs, timing, unconstrained paths, clock
+`make v80_implement` regenerates the project, routes at 180°, then
+applies the [final memory phase](#final-memory-phase) to a separate
+checkpoint. Inspect the logs, timing, unconstrained paths, clock
 interactions, CDC, bus skew, routing and design rule reports in
 `runs/v80/platform`. Also inspect `route_report_methodology_0.rpt` in
 `project/v80_base.runs/impl_1` for LUT-driven asynchronous resets,
@@ -115,6 +116,34 @@ direction had +1.402 ns setup slack. The second implementation used
 71,492 LUTs, 49,019 registers, 40 block RAM tiles, 288 UltraRAMs and 277
 DSP slices. Post-route counts include the reference platform and netlist
 optimization; compare them separately from application synthesis.
+
+### Final memory phase
+
+Post-route physical optimization at 180° still missed setup by 0.056 ns.
+`finish_route.tcl` opens the original route, verifies the 5 ns window,
+then changes the **actual PF1 MMCM** `CLKOUT1_PHASE` to 204°. This
+transfers two 3 GHz VCO cycles (0.667 ns) from the memory-to-core setup
+window to the core-to-memory window. Frequencies remain 50/100 MHz. Rising
+memory edges occur 5.667 and 15.667 ns after the core edge. The application
+testbench exercises that final relationship with both RAM models.
+
+Only `runs/v80/platform/candidate.dcp` contains this change. The project,
+its `impl_1` route and the standalone synthesis estimate retain 180°.
+To repeat the last step on a known route in a fresh Vivado process:
+
+```sh
+(cd runs/v80/platform && vivado -mode batch -nojournal -log finish.log \
+    -source ../../../scripts/v80/finish_route.tcl)
+```
+
+Check `before_shift.rpt` against `routed_timing.rpt` and require exit
+zero and the final `PASS` line. The Athena candidate had +0.529 ns
+core-to-memory setup slack, +0.735 ns in reverse, minimum global hold
+slack 0.000 ns and zero failing setup, hold or pulse-width endpoints.
+All 226,152 routable nets were connected. All five bus-skew constraints
+passed. Two CDC-6 warnings on SmartConnect data transfers remain. Review
+them and the reference constraints above before considering deployment.
+This checkpoint is an offline implementation result. It cannot program a card.
 
 ## Physical acceptance gate
 
