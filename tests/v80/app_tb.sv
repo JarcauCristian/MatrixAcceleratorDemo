@@ -59,7 +59,34 @@ module app_tb;
         rready = 0;
     endtask
 
-    task automatic execute(input string name, input bit multiply);
+    // Observe the stop signal only to align the final bus handshake. All
+    // data, status checks and commands still go through AXI-Lite.
+    task automatic collide(input int address, input bit split);
+        awaddr = address;
+        wdata = 1;
+        wstrb = 15;
+        if (split) begin
+            awvalid = 1;
+            do @(posedge clk); while (!awready);
+            @(negedge clk);
+            awvalid = 0;
+        end
+        while (dut.stop_byte !== 8'hff) @(negedge clk);
+        awvalid = !split;
+        wvalid = 1;
+        @(posedge clk);
+        if (!wready || (!split && !awready)) $fatal(1,"missed completion edge");
+        @(negedge clk);
+        awvalid = 0;
+        wvalid = 0;
+        while (!bvalid) @(negedge clk);
+        if (bresp !== 2) $fatal(1,"busy write accepted at completion: %h",address);
+        bready = 1;
+        @(negedge clk);
+        bready = 0;
+    endtask
+
+    task automatic execute(input string name, input bit multiply, input bit restart = 0);
         int size, offset, value, expected;
         logic [31:0] image [0:4095];
         if (!$value$plusargs({name,"_words=%d"},size) ||
@@ -80,6 +107,7 @@ module app_tb;
         write(RAM,0,15,1);
         read(RAM,value,1);
         write(0,1,15,1);
+        if (!multiply) collide(restart ? 0 : RAM+offset,restart);
         do read(4,value); while (value[0]);
         if (value !== 2) $fatal(1,"bad completion %h",value);
         for (int i=0; i<64; i++) begin
@@ -129,6 +157,11 @@ module app_tb;
             read(8,value);
             if (value !== 32'h56383001) $fatal(1,"wrong application ID");
             write(RAM,32'h12345678);
+            write(RAM+4*1024*1024,32'h76543210);
+            read(RAM,value);
+            if (value !== 32'h12345678) $fatal(1,"RAM bit 22 alias");
+            read(RAM+4*1024*1024,value);
+            if (value !== 32'h76543210) $fatal(1,"RAM upper word");
             write(RAM+5*1024*1024-4,32'h11223344);
             write(RAM+5*1024*1024-4,32'hdeadbeef,4'b1001,0,1);
             read(RAM+5*1024*1024-4,value);
@@ -138,9 +171,13 @@ module app_tb;
             read(RAM,value);
             if (value !== 32'h12345678) $fatal(1,"RAM alias");
             write(0,1,0,1);
+            write(0,1,1,1);
+            write(0,1,7,1);
+            read(4,value);
+            if (value !== 0) $fatal(1,"partial start changed state");
             execute("add",0);
             execute("mul",1);
-            execute("add",0);
+            execute("add",0,1);
             $display("PASS: V80 application host interface");
         end
         $finish;

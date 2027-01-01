@@ -12,7 +12,7 @@ module v80_app (
     output logic [31:0] rdata
 );
     localparam logic [31:0] BASE = 32'h10000;
-    logic running, done, seen_status;
+    logic running, done, seen_status, write_busy;
     logic [7:0] saved_status, status, stop_byte;
     logic status_write, have_addr, have_data, pending_read;
     logic [31:0] addr, data, host_rdata;
@@ -27,7 +27,8 @@ module v80_app (
     wire read = arvalid && arready;
     wire [31:0] access_addr = write ? addr : araddr;
     wire [31:0] offset = access_addr - BASE;
-    wire memory = !running && offset < 32'(`SOC_RAM_LENGTH) && offset[1:0] == 0;
+    wire busy = write ? write_busy : running;
+    wire memory = !busy && offset < 32'(`SOC_RAM_LENGTH) && offset[1:0] == 0;
     wire host_en = (write || read) && memory;
 
     matrix_accelerator_soc soc (
@@ -39,6 +40,7 @@ module v80_app (
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             running <= 0;
+            write_busy <= 0;
             done <= 0;
             seen_status <= 0;
             saved_status <= 0;
@@ -54,6 +56,9 @@ module v80_app (
             rresp <= 0;
             rdata <= 0;
         end else begin
+            // Write decode runs one cycle after the last AW/W handshake.
+            // A simultaneous stop must not grant the host retroactive access.
+            write_busy <= running;
             if (running && status_write) seen_status <= 1;
             if (running && stop_byte == 8'hff) begin
                 saved_status <= seen_status ? status : 8'hff;
@@ -75,7 +80,7 @@ module v80_app (
                 have_data <= 0;
                 bvalid <= 1;
                 bresp <= memory ? 0 : 2;
-                if (addr == 0 && strb == 15 && (data == 0 || (data == 1 && !running))) begin
+                if (addr == 0 && strb == 15 && (data == 0 || (data == 1 && !write_busy))) begin
                     running <= data[0];
                     done <= 0;
                     seen_status <= 0;

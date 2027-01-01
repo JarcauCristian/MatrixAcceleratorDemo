@@ -20,6 +20,9 @@ access during execution, repeated start while busy, invalid addresses,
 and partial control writes return SLVERR. AW and W are captured separately.
 One read response and one write response may be outstanding. Serialize
 transactions in software and read back the upload before starting.
+Write eligibility is sampled when the last of AW and W is accepted.
+A request completed on the stop edge still sees the running SoC. A
+full-word abort is always allowed.
 
 Firmware uses the [same status and stop protocol](v80-boot.md) for both
 programs. A stop with no prior status write reports `0xff`; a trap reports
@@ -47,9 +50,12 @@ at row-major index `i` are `(i*i+17*i+9)%113-57` and
 index 0 to -4157 at index 63. Keep the data cache disabled.
 
 1. `tests/v80/app_tb.sv` exercises split AW/W in either order, delayed
-   responses, partial writes, both ends of RAM, busy access rejection and
+   responses, partial writes, independent words separated by 4 MiB,
+   both ends of RAM, busy access rejection and
    add → multiply → add. It loads and reads back the images through the bus
-   and uses ELF symbols to locate results. It has no internal RAM access.
+   and uses ELF symbols to locate results. It observes the stop byte only
+   to align two rejected writes (RAM overwrite and start) with completion.
+   It has no internal RAM access.
 2. `scripts/v80/host.py` validates binary digests, controls the application
    and checks all outputs independently. `tests/v80/host_check.py` connects
    it to a second run of the bus model via standard I/O. It requires a
