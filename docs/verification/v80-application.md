@@ -58,8 +58,22 @@ index 0 to -4157 at index 63. Keep the data cache disabled.
    The test has both a poll limit and a process timeout. The trace in
    `runs/v80/app/trace_hart_0.dasm` belongs to the last run.
 
-These are RTL tests. The simulator uses behavioral PolyMem and the generic
-vector ALU. Vivado uses XPM and the FPGA ALU branch. No PCIe transport is
+Both tests use the FPGA cache implementation from the pinned CVA6 checkout.
+The default test uses behavioral PolyMem and the generic vector ALU. Run
+the second target to select the Vivado ALU, DMA FIFO and PolyMem XPM
+branches in Verilator:
+
+```sh
+export XILINX_VIVADO=/opt/Xilinx/2026.2/Vivado
+make v80_xpm_test
+```
+
+This compiles `glbl.v` and the installed XPM CDC, FIFO and memory sources.
+The source list under `runs/v80/app-xpm` uses a local include adapter to
+disable `TARGET_VIVADO` just for `common_cells/unread.sv`: its Vivado
+branch drives its own input, which Verilator rejects. This unused-pin
+sink has no output. No vendor library or pinned source is edited.
+These are two-state RTL tests with nonfatal warnings. No PCIe transport is
 selected by these tests. A hardware transport must provide ordered,
 bounded 32-bit accesses at a verified application aperture. Confirm the
 image, addressing and exclusive ownership before accessing it.

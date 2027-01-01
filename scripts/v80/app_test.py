@@ -2,11 +2,13 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 from boot import BUILD, RAM_BASE, RAM_SIZE, simulator, reference_image
 
 
-OUT = BUILD / "app"
+XPM = "--xpm" in sys.argv
+OUT = BUILD / ("app-xpm" if XPM else "app")
 
 
 def prepare(name):
@@ -35,11 +37,31 @@ def main():
     lines = (BUILD / "soc.f").read_text().splitlines()
     files = [s for s in lines if "/src/tests/" not in s and
              not s.endswith(("/pad_functional.sv", "/dmi_test.sv"))]
+    # Exercise the actual FPGA cache RAM; CVA6's default model is simulation-only.
+    wrapper, = [s for s in files if s.endswith("/tc_sram_wrapper.sv")]
+    util = Path(wrapper).parent
+    idx = files.index(wrapper)
+    files[idx:idx+1] = [
+        str(util.parents[2] / "vendor/pulp-platform/fpga-support/rtl/SyncSpRamBeNx64.sv"),
+        str(util / "tc_sram_fpga_wrapper.sv"),
+    ]
     files.extend(str(p.resolve()) for p in sorted(Path("src/v80").glob("*.sv")))
+    vendor = []
+    if XPM:
+        # The pinned open-pin sink drives its own input in Vivado mode.
+        # Use the empty simulation body solely for this output-less module.
+        sink, = [s for s in files if s.endswith("/unread.sv")]
+        adapter = OUT / "sink.sv"
+        adapter.write_text(f'`undef TARGET_VIVADO\n`include "{sink}"\n`define TARGET_VIVADO\n')
+        files[files.index(sink)] = str(adapter.resolve())
+        data = Path(env["XILINX_VIVADO"]) / "data"
+        vendor = ["-DTARGET_VIVADO", "-DUSE_ULTRA_RAM", data / "verilog/src/glbl.v"]
+        vendor.extend(data / f"ip/xpm/{name}/hdl/{name}.sv"
+                      for name in ("xpm_cdc", "xpm_memory", "xpm_fifo"))
     listing.write_text("\n".join(files) + "\n")
     subprocess.run([tool, "--binary", "--timing", "--assert", "--timescale", "1ns/1ps",
                     "-DV80_APP", "-j", "8", "-Wno-fatal", "--top-module", "app_tb",
-                    "--Mdir", OUT / "obj", "-f", listing, "tests/v80/app_tb.sv"],
+                    "--Mdir", OUT / "obj", *vendor, "-f", listing, "tests/v80/app_tb.sv"],
                    env=env, check=True)
     run = subprocess.run(["obj/Vapp_tb", *args], cwd=OUT, text=True, timeout=120,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

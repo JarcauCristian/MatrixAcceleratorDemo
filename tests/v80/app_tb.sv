@@ -1,5 +1,8 @@
 // Host-side test: no hierarchical preloads, register pokes or RAM reads.
 module app_tb;
+`ifdef TARGET_VIVADO
+    glbl glbl();
+`endif
     logic clk = 0, clk_2x = 0, rst_n = 0;
     always #10 clk = ~clk;
     always #5 clk_2x = ~clk_2x;

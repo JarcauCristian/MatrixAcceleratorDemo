@@ -29,7 +29,8 @@ class Bus:
 
 def main():
     images = {name: load(name) for name in ("add", "mul")}
-    with subprocess.Popen(["obj/Vapp_tb", "+bus"], cwd="runs/v80/app", text=True,
+    model = "app-xpm" if "--xpm" in sys.argv else "app"
+    with subprocess.Popen(["obj/Vapp_tb", "+bus"], cwd=Path("runs/v80") / model, text=True,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         bus = Bus(proc)
         try:
