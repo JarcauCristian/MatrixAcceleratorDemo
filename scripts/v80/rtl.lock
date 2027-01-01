@@ -6,7 +6,7 @@ common_verification fb1885f48ea46164a10568aeff51884389f67ae3 https://github.com/
 core_v_xif          21509e100f80607dd6b17113242af376118b06a9 https://github.com/alex2kameboss/core-v-xif-fix.git
 fpnew               3116391bf66660f806b45e212b9949c528b4e270 https://github.com/openhwfoundation/cvfpu.git
 fpu_div_sqrt_mvp    86e1f558b3c95e91577c41b2fc452c86b04e85ac https://github.com/pulp-platform/fpu_div_sqrt_mvp.git
-matrix_accelerator  a7903e54b955e84ebceaaa49579fbba6075bb43f https://github.com/JarcauCristian/MatrixAccelerator.git
+matrix_accelerator  1acf77869105aedb8b91b62ad9daff712209c76c https://github.com/JarcauCristian/MatrixAccelerator.git
 polymem             e8f0646d18b68df40792a3c14dcd36bb67000fb3 https://gitlab.com/catalin.ciobanu/PolyMem_System_Verilog.git
 riscv-dbg           618ee6e0e2610ef47e0dcc4df6748af3dffff731 https://github.com/pulp-platform/riscv-dbg.git
 tech_cells_generic  7968dd6e6180df2c644636bc6d2908a49f2190cf https://github.com/pulp-platform/tech_cells_generic.git
