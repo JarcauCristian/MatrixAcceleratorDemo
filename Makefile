@@ -34,7 +34,13 @@ v80_accelerator: v80_sources
 
 V80_FW := runs/v80/firmware
 V80_CC := $(V80_RISCV)/bin/riscv64-unknown-elf
-.PHONY: v80_firmware v80_reproduce
+.PHONY: v80_firmware v80_reproduce v80_soc v80_soc_checks
+v80_soc_checks: v80_soc
+	python3 -B tests/v80/check_boot.py
+
+v80_soc: v80_sources v80_firmware
+	python3 scripts/v80/boot.py
+
 v80_reproduce: v80_firmware
 	cp $(V80_FW)/add.elf $(V80_FW)/first.elf
 	cp $(V80_FW)/add.bin $(V80_FW)/first.bin
