@@ -14,10 +14,14 @@ After the reset check, each write supplies eight distinct coordinate tags.
 The test reads a row and a column together and checks both after the
 registered output capture, 26 ns from the launching core edge.
 
-On Athena, 32 paired reads passed 512 lane comparisons. The tiles start
-at (0,0), (1016,1016) and (17,35). The last tile is read again after
-overwriting lanes 0, 2, 5 and 7 with inverted tags. This checks unaligned
-bank rotation, high coordinates and preservation of masked lanes.
+On Athena, 144 paired reads passed 2,304 lane comparisons. The original
+tiles start at (0,0), (1016,1016) and (17,35). Fourteen additional tiles
+differ from the origin in one row or column bit (3 through 9). Write all
+tiles before reading any so aliases cannot hide behind immediate reads.
+Read the offset tile again after inverting lanes 0, 1, 4 and 7 with
+asymmetric mask `0x93`. In temporary RTL copies, forcing row bit 9 low
+or reversing the mask wiring escaped the original test. The extended
+test rejected both at (0,0) and (17,36), respectively.
 
 The simulator prints upstream diagnostics without treating warnings as
 fatal. These include width conversions, inferred latches in `agu_block`

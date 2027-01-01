@@ -53,13 +53,22 @@ module polymem_tb;
             write_row(i,0,'1);
             write_row(i+1016,1016,'1);
             write_row(i+17,35,'1);
+            // Each pair with the origin differs in exactly one upper bit.
+            for (int b = 3; b < 10; b++) begin
+                write_row(i+(1<<b),0,'1);
+                write_row(i,1<<b,'1);
+            end
         end
         check_tile(0,0,0);
+        for (int b = 3; b < 10; b++) begin
+            check_tile(1<<b,0,0);
+            check_tile(0,1<<b,0);
+        end
         check_tile(1016,1016,0);
         check_tile(17,35,0);
-        for (int i = 0; i < 8; i++) write_row(i+17,35,8'ha5);
-        check_tile(17,35,8'ha5);
-        $display("PASS: PolyMem 32 paired row/column reads, 512 lane checks");
+        for (int i = 0; i < 8; i++) write_row(i+17,35,8'h93);
+        check_tile(17,35,8'h93);
+        $display("PASS: PolyMem 144 paired row/column reads, 2304 lane checks");
         $finish;
     end
 endmodule

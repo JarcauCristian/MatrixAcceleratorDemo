@@ -29,7 +29,8 @@ def simulate(name):
                     "--Mdir", out / "obj", "-f", listing, f"tests/v80/{top}.sv"], check=True)
     modes = [()]
     if name == "accelerator":
-        modes = [order + delay for order in ((), ("+early",), ("+split",))
+        modes = [pattern + order + delay for pattern in ((), ("+pattern",))
+                 for order in ((), ("+early",), ("+split",))
                  for delay in ((), ("+stall",))]
     for mode in modes:
         result = subprocess.run([out / "obj" / ("V" + top), *mode],

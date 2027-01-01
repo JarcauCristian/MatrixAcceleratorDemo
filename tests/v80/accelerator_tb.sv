@@ -13,7 +13,7 @@ module accelerator_tb;
 
     localparam logic [63:0] BASE = 64'h4_0000_0140;
     int issued = 0, reads = 0, writes = 0, responses = 0;
-    bit stalled, split, early;
+    bit stalled, split, early, pattern;
     logic [31:0] active_word;
     localparam logic [63:0] CROSSING = 64'h4_0000_0f80;
     int completed_reads = 0, outstanding_writes = 0;
@@ -43,16 +43,18 @@ module accelerator_tb;
         xif.result_valid && !xif.result_ready |=> xif.result_valid && $stable(xif.result));
 
     function automatic int lhs(input int i);
+        if (pattern) return (i*i+17*i+9)%113 - 57;
         return 3*i - 97;
     endfunction
 
     function automatic int rhs(input int i);
+        if (pattern) return (3*i*i+7*i+11)%127 - 64;
         return 29 - i;
     endfunction
 
     function automatic int expected(input int i, input bit multiply);
         int sum;
-        if (!multiply) return 2*i - 68;
+        if (!multiply) return pattern ? lhs(i)+rhs(i) : 2*i - 68;
         sum = 0;
         for (int k = 0; k < 8; k++)
             sum += lhs((i/8)*8+k) * rhs(8*k+i%8);
@@ -196,6 +198,9 @@ module accelerator_tb;
         stalled = $test$plusargs("stall");
         split = $test$plusargs("split");
         early = $test$plusargs("early");
+        // The firmware pair has a constant second product column. This
+        // second pair has 64 distinct dot products to expose stale lanes.
+        pattern = $test$plusargs("pattern");
         repeat (5) @(negedge clk);
         rst_n = 1;
         // Replay the ten custom words from add.dump with their scalar operands.
@@ -222,8 +227,8 @@ module accelerator_tb;
         end
         if (issued != 12 || reads != 16 || writes != 16 || responses != (split ? 4 : 2))
             $fatal(1,"incomplete workload");
-        $display("PASS: accelerator stall=%b split=%b early=%b, 64 sums, 64 products, R=%0d W=%0d B=%0d",
-                 stalled,split,early,reads,writes,responses);
+        $display("PASS: accelerator pattern=%b stall=%b split=%b early=%b, 64 sums, 64 products, R=%0d W=%0d B=%0d",
+                 pattern,stalled,split,early,reads,writes,responses);
         $finish;
     end
 endmodule

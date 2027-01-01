@@ -37,7 +37,7 @@ python3 -B -m unittest discover -s tests
    instructions. The testbench supplies the CPU operands directly; it
    does not fetch or execute the ELF.
 
-The inputs are `A[i] = 3*i - 97` and `B[i] = 29 - i`. Compare every
+The firmware inputs are `A[i] = 3*i - 97` and `B[i] = 29 - i`. Compare every
 accepted write lane against `2*i - 68` for addition and the eight-term
 row-by-column dot product for multiplication. Store results use the same
 address. Each run checks the result IDs, both read bursts, the write
@@ -54,8 +54,12 @@ after 3,000 core cycles; the runner also enforces a 30-second timeout.
 
 Athena passed all six schedules: 12 commands, 16 read beats, 16 write
 beats, 64 sums and 64 products per run. Each split run used four write
-responses, the others two. These repeat one pair of input matrices
-under different timing conditions.
+responses, the others two. Run each schedule on both the firmware pair
+and a second pair (`+pattern`), giving 12 runs and 1,536 comparisons.
+The second pair uses `(i*i+17*i+9)%113 - 57` and `(3*i*i+7*i+11)%127 - 64`.
+All 64 dot products are distinct. A temporary fault fixing the second
+product column at −1008 passed with the firmware pair. The new pair
+caught it at index 1, where the expected value is 5137.
 
 ## Accelerator changes and limits
 
@@ -75,3 +79,10 @@ core/AXI clocks. Error responses, speculative issue, arbitrary shapes,
 independent clocks, CPU visibility, synthesis, timing and board operation
 remain open. The next integration test must check firmware status and
 all 64 output words in system RAM.
+
+The pinned CVA6 driver presents register data with the issue request
+and ignores `register_ready_i`. The bench holds the request and data
+until `issue_ready`. The decoder can assert `register_ready` earlier,
+so the result stability fix does not establish independent register
+handshake support. A client that withdraws operands before issue
+acceptance needs separate validation.
