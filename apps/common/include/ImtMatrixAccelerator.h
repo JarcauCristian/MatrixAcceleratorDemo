@@ -37,7 +37,7 @@
 #define MA_DEFINE_uint16_t(ID, H, W) ({ \
         asm volatile \
         ( \
-            "v2ddef16 x" _STR(ID) " , %[x], %[y]\n\t" \
+            "v2ddefu16 x" _STR(ID) " , %[x], %[y]\n\t" \
             : \
             : [x] "r" (H), [y] "r" (W) \
         ); \
@@ -70,12 +70,15 @@
     ); \
 })
 
+/* PTR is an array or its first element lvalue. The descriptor determines
+ * the full DMA extent, so the compiler must account for adjacent elements. */
 #define MA_LOAD_REGISTER(ID, PTR) ({ \
         asm volatile \
         ( \
             "v2dld x" _STR(ID) ", %[x]\n\t" \
             : \
             : [x] "o" (PTR) \
+            : "memory" \
         ); \
     })
 
@@ -83,8 +86,9 @@
         asm volatile \
         ( \
             "v2dst x" _STR(ID) ", %[x]\n\t" \
+            : [x] "=o" (PTR) \
             : \
-            : [x] "o" (PTR) \
+            : "memory" \
         ); \
     })
 
