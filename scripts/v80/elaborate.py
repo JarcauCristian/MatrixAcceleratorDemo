@@ -25,6 +25,14 @@ def main():
         symbol = root.lookupName(base + instance)
         if symbol is None or symbol.definition.name != module:
             raise SystemExit(f"Expected {module} at {base}{instance}")
+    # Read the packed parameter on the actual CPU, not the package defaults.
+    config = root.lookupName(base + "i_cva6_core.CVA6Cfg")
+    for name, value in (("XLEN", 64), ("CvxifEn", 1)):
+        field = config.type.canonicalType.find(name)
+        lo = field.bitOffset
+        bits = config.value.value.slice(lo + field.type.bitWidth - 1, lo)
+        if bits.hasUnknown or int(bits) != value:
+            raise SystemExit(f"Expected CVA6Cfg.{name} = {value}, got {bits}")
     expected = {
         "xif.X_RFR_WIDTH": 64,
         "core_axi.AXI_DATA_WIDTH": 256,
@@ -37,7 +45,7 @@ def main():
         symbol = root.lookupName(base + name)
         if symbol is None or int(symbol.value.value) != value:
             raise SystemExit(f"Expected {base}{name} = {value}")
-    print("Verified CVA6, 64-bit XIF, 256-bit AXI and 1024x1024 PRF with 2x4 banks")
+    print("Verified RV64 CVA6, enabled 64-bit XIF, 256-bit AXI and 1024x1024 PRF with 2x4 banks")
 
 
 if __name__ == "__main__":

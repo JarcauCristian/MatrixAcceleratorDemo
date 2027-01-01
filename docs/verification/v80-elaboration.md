@@ -13,6 +13,7 @@ export BENDER=/absolute/path/to/bender
 make v80_sources
 python3 -B tests/test_v80_sources.py
 uv run --no-project --with pyslang==12.3.0 make v80_elaborate
+uv run --no-project --with pyslang==12.3.0 python3 -B tests/test_v80_guards.py
 ```
 
 With `pyslang==12.3.0` available to `python3`, use `make v80_elaborate`
@@ -34,8 +35,15 @@ the simulation-only RAM adjustment and excluded files.
 The initial local run selected 399 distinct source files. The test checks
 input paths, required modules, the RAM adapter and double-frequency define.
 The elaboration target checks `soc_tb.i_dut.i_core` for CVA6, CORE-V-XIF
-and the matrix accelerator, then verifies a 64-bit XIF register read,
+and the matrix accelerator. It reads `XLEN=64` and `CvxifEn=1` from
+the instantiated CPU's packed `CVA6Cfg` parameter: the interface can
+still exist when the CPU has disabled offload. It verifies a 64-bit XIF register read,
 256-bit core AXI and the 1024 × 1024, 2 × 4 bank PRF parameters.
+
+The negative tests exercise a temporary configuration with offload disabled
+and links to legacy `src/ips` inputs. Both conditions must fail validation.
+Reject resolved legacy paths even though the demo's `src` directory is an
+allowed source root. This keeps local IP checkouts outside the pinned list.
 
 The initial analysis reported zero errors and 20 warnings:
 

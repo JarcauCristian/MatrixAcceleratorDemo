@@ -68,6 +68,13 @@ def simulation_ram(source, stage):
     return dest
 
 
+def checked_path(source, roots):
+    path = source.resolve(strict=True)
+    if path.is_relative_to(ROOT / "src/ips") or not any(path.is_relative_to(root) for root in roots):
+        raise SystemExit(f"Unexpected Bender input: {path}")
+    return path
+
+
 def generate(bender, paths, stage):
     stage_manifest(ROOT, stage)
     accelerator = stage / "matrix_accelerator"
@@ -99,9 +106,7 @@ def generate(bender, paths, stage):
             yield line
             continue
         prefix = "+incdir+" if line.startswith("+incdir+") else ""
-        path = Path(line.removeprefix(prefix)).resolve(strict=True)
-        if not any(path.is_relative_to(root) for root in roots):
-            raise SystemExit(f"Unexpected Bender input: {path}")
+        path = checked_path(Path(line.removeprefix(prefix)), roots)
         if path in skip:
             continue
         if path == prf / "memory_templates/true_dual_one_clock.sv":
