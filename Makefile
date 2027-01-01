@@ -13,6 +13,12 @@ v80_sources:
 v80_elaborate: v80_sources
 	python3 scripts/v80/elaborate.py
 
+export V80_RISCV ?= $(CURDIR)/runs/v80/gnu/install
+
+.PHONY: v80_toolchain
+v80_toolchain:
+	bash scripts/v80/build-toolchain.sh
+
 LOG_FILE ?= sim.log
 VSIM_CMD = vsim soc_tb +PRELOAD=${APP_ELF} -suppress vsim-8315
 
