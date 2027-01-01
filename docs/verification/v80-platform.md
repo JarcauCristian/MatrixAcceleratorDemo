@@ -27,7 +27,15 @@ constraints. It preserves PF0 and the PF1 GPIO. A second PF1 SmartConnect
 output feeds the application through a 23-bit address, 32-bit AXI4-Lite
 module reference. SmartConnect handles the 100 MHz to 50 MHz crossing.
 The clock wizard requests 50 MHz and 100 MHz with a 180° shift on the
-100 MHz output. Its lock and the platform peripheral reset feed the
+100 MHz output. Select `PHASESHIFT_MODE=WAVEFORM` so the analyzer uses
+the first memory edge after the core edge. With the wizard default
+`LATENCY`, the placed checkpoint showed two zero-phase waveforms and
+a 5 ns pin delay. Core-to-memory hold slack was -5.523 ns. Changing only
+the mode in memory made hold +4.477 ns and setup -3.599 ns. Implementation
+must account for the actual setup window from the start. No false path
+or multicycle exception is appropriate for this interface.
+
+The wizard lock and the platform peripheral reset feed the
 application reset controller. The standalone clock XDC is excluded.
 
 | Candidate address | Use |

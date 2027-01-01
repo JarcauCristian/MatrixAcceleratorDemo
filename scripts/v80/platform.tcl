@@ -33,8 +33,11 @@ current_bd_instance /PF1
 set sc [get_bd_cells smartconnect_pf1]
 set_property -dict {CONFIG.NUM_MI 2 CONFIG.NUM_CLKS 2} $sc
 set wiz [create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wizard clocks]
+# PolyMem uses both 2x edges between core edges. Model the shifted
+# waveform explicitly so STA pairs the same edges as the RTL simulation.
 set_property -dict {
     CONFIG.PRIM_SOURCE Global_buffer CONFIG.PRIM_IN_FREQ 100.000
+    CONFIG.PHASESHIFT_MODE WAVEFORM
     CONFIG.CLKOUT_USED true,true,false,false,false,false,false
     CONFIG.CLKOUT_REQUESTED_OUT_FREQUENCY 50.000,100.000,100.000,100.000,100.000,100.000,100.000
     CONFIG.CLKOUT_REQUESTED_PHASE 0.000,180.000,0.000,0.000,0.000,0.000,0.000
@@ -59,6 +62,7 @@ foreach n {0 1 2 3} {
     exclude_bd_addr_seg -target_address_space [get_bd_addr_spaces cips/FPD_CCI_NOC_$n] $seg
 }
 validate_bd_design
+if {[get_property CONFIG.PHASESHIFT_MODE $wiz] ne "WAVEFORM"} {error "Unexpected clock shift mode"}
 if {[get_property CONFIG.C_EXT_RESET_HIGH $reset] != 0} {error "Expected active-low reset"}
 save_bd_design
 set bd [get_files ${proj_name}.bd]
