@@ -59,6 +59,12 @@ list, VCU128 targets and dependency checkouts stay intact.
 ## What constitutes a pass
 
 The validated 320-byte binary is the file-backed portion of `add.elf`.
+Require the Phase 1 SHA-256 before building the model or creating fault
+copies. A copy with an unconditional branch at offset `0x118` bypassed
+the program's comparisons while still retiring every expected load.
+The digest guard rejects this change even when all loaded values match.
+Keep the positive run's `trace_hart_0.dasm` under `runs/v80/boot/`;
+each fault run writes its own trace in temporary storage.
 The runner packs ten little-endian 256-bit rows into `runs/v80/boot/add.hex`.
 The bench loads `tc_sram.init_val` during reset; the SRAM model copies
 it to live storage on the following reset clocks. Only the CPU executes

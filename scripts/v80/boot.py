@@ -1,5 +1,6 @@
 """Boot the validated V80 addition image in the full RTL model."""
 
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,13 @@ OUT = BUILD / "boot"
 ELF = BUILD / "firmware/add.elf"
 RAM_BASE = 0x400000000
 RAM_SIZE = 5 * 1024 * 1024
+REFERENCE_SHA256 = "c8a15d4d3c81c50dc44df76e3ff3691929b2f7d903ef305206d9adba3090fc82"
+
+
+def reference_image(blob):
+    if hashlib.sha256(blob).hexdigest() != REFERENCE_SHA256:
+        raise ValueError("unexpected reference firmware; review the Phase 1 image and boot checks")
+    return blob
 
 
 def hex_image(blob):
@@ -54,15 +62,19 @@ def simulate(blob, image):
     if offset % 32 or not len(blob) <= offset <= RAM_SIZE - 256:
         raise ValueError(f"invalid result address {addr:#x}")
     print(f"Boot {len(blob)} bytes at {RAM_BASE:#x}, result at {addr:#x}", flush=True)
-    return subprocess.run([OUT / "obj/Vboot_tb", f"+image={image}", f"+rows={len(blob)//32}",
-                           f"+result_row={offset//32}"], stdout=subprocess.PIPE,
+    # CVA6 writes trace_hart_0.dasm in its working directory. Keep the good
+    # trace beside add.hex and let each fault run write into temporary storage.
+    return subprocess.run([(OUT / "obj/Vboot_tb").resolve(), f"+image={image.name}",
+                           f"+rows={len(blob)//32}", f"+result_row={offset//32}"],
+                          cwd=image.parent, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, timeout=60)
 
 
 def main():
+    blob = reference_image(ELF.with_suffix(".bin").read_bytes())
     OUT.mkdir(exist_ok=True)
     build()
-    run = simulate(ELF.with_suffix(".bin").read_bytes(), OUT / "add.hex")
+    run = simulate(blob, OUT / "add.hex")
     print(run.stdout, end="", flush=True)
     run.check_returncode()
     check_run(run.stdout)

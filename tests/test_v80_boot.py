@@ -1,9 +1,13 @@
 import unittest
 
-from scripts.v80.boot import hex_image, check_run
+from scripts.v80.boot import hex_image, check_run, reference_image
 
 
 class BootTests(unittest.TestCase):
+    def test_altered_reference_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "reference firmware"):
+            reference_image(bytes(320))
+
     def test_lowest_byte_becomes_low_lane_of_first_row(self):
         blob = b"\x17\x01\x50\x00" + bytes(27) + b"\x11" + b"\x22" + bytes(31)
         self.assertEqual(hex_image(blob), "11" + "00"*27 + "00500117\n" + "00"*31 + "22\n")

@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/v80"))
-from boot import ELF, OUT, simulate
+from boot import ELF, OUT, reference_image, simulate
 
 
 # Byte offset, original word, replacement, required diagnostic.
@@ -22,7 +22,7 @@ CASES = (
 
 
 def main():
-    original = ELF.with_suffix(".bin").read_bytes()
+    original = reference_image(ELF.with_suffix(".bin").read_bytes())
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         image = Path(tmp) / "fault.hex"
         for offset, old, new, diagnostic in CASES:
