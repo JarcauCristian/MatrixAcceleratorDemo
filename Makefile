@@ -13,10 +13,14 @@ v80_sources:
 v80_elaborate: v80_sources
 	python3 scripts/v80/elaborate.py
 
-.PHONY: v80_xpm_test
+.PHONY: v80_synth v80_xpm_test
 v80_xpm_test: v80_sources v80_firmware v80_mul
 	python3 -B scripts/v80/app_test.py --xpm
 	timeout 120s python3 -B tests/v80/host_check.py --xpm
+
+v80_synth: v80_sources
+	mkdir -p runs/v80/synth
+	cd runs/v80/synth && vivado -mode batch -nojournal -source ../../../scripts/v80/synth.tcl
 
 export V80_RISCV ?= $(CURDIR)/runs/v80/gnu/install
 
