@@ -6,6 +6,13 @@ include toolchain/toolchain.mk
 include src/rtl.mk
 include apps/apps.mk
 
+.PHONY: v80_sources v80_elaborate
+v80_sources:
+	python3 scripts/v80/sources.py
+
+v80_elaborate: v80_sources
+	python3 scripts/v80/elaborate.py
+
 LOG_FILE ?= sim.log
 VSIM_CMD = vsim soc_tb +PRELOAD=${APP_ELF} -suppress vsim-8315
 
