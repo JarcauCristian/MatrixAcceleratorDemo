@@ -26,6 +26,12 @@ v80_isa: v80_sources
 v80_polymem: v80_sources
 	python3 scripts/v80/simulate.py polymem
 
+.PHONY: v80_accelerator
+v80_accelerator: v80_sources
+	python3 scripts/v80/simulate.py splitter
+	python3 scripts/v80/simulate.py dma
+	python3 scripts/v80/simulate.py accelerator
+
 V80_FW := runs/v80/firmware
 V80_CC := $(V80_RISCV)/bin/riscv64-unknown-elf
 .PHONY: v80_firmware v80_reproduce

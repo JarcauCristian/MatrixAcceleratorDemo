@@ -27,10 +27,20 @@ def simulate(name):
     subprocess.run(["verilator", "--binary", "--timing", "--assert", "-j", "4", "-Wno-fatal",
                     "--timescale", "1ns/1ps", "--top-module", top,
                     "--Mdir", out / "obj", "-f", listing, f"tests/v80/{top}.sv"], check=True)
-    subprocess.run([out / "obj" / ("V" + top)], check=True, timeout=30)
+    modes = [()]
+    if name == "accelerator":
+        modes = [order + delay for order in ((), ("+early",), ("+split",))
+                 for delay in ((), ("+stall",))]
+    for mode in modes:
+        result = subprocess.run([out / "obj" / ("V" + top), *mode],
+                                stdout=subprocess.PIPE, text=True, timeout=30)
+        print(result.stdout, end="", flush=True)
+        result.check_returncode()
+        if not any(line.startswith("PASS: ") for line in result.stdout.splitlines()):
+            raise SystemExit(f"{top} {mode} exited without completing the checks")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("name", choices=["polymem"])
+    parser.add_argument("name", choices=["polymem", "splitter", "dma", "accelerator"])
     simulate(parser.parse_args().name)
